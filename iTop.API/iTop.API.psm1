@@ -5,6 +5,62 @@ Using module iTop.Environments
 
 #region cmdlets to interact with the iTop REST/JSON API
 
+	<#
+	 .Synopsis
+	 Validates the response of the iTop REST/JSON API and converts the returned objects. Supporting function.
+
+	 .Description
+	 Throws if the response is not a valid iTop API response or contains an error.
+	 Returns the objects as an array. For each object, 'fields' is cast to a hashtable.
+
+	 .Parameter Content
+	 Response of the iTop REST/JSON API.
+	#>
+	function ConvertFrom-iTopApiResponse {
+
+		param(
+			[Parameter(Mandatory=$True)] $Content
+		)
+
+		# iTop API did not return an error
+		If($null -eq $Content.code) {
+			throw "iTop API did not return expected data: $($Content)"
+		}
+		ElseIf($Content.code -ne 0) {
+			# iTop API did return an error
+			throw "iTop API returned an error: $($Content.code) - $($Content.message)"
+		}
+
+		$Objects = [System.Collections.Generic.List[object]]::new()
+
+		If($null -ne $Content.objects) {
+
+			ForEach($oProperty in $Content.objects.PSObject.Properties) {
+
+				$Object = $oProperty.Value
+
+				# Cast 'fields' to System.Collections.Hashtable
+				If($null -ne $Object.fields) {
+
+					$RecastedFields = [System.Collections.Hashtable]@{}
+					ForEach($oField in $Object.fields.PSObject.Properties) {
+						$RecastedFields[$oField.Name] = $oField.Value
+					}
+
+					$Object.fields = $RecastedFields
+
+				}
+
+				$Objects.Add($Object)
+
+			}
+
+		}
+
+		return ,$Objects.ToArray()
+
+	}
+
 
 function Invoke-iTopRestMethod {
 	<#
@@ -208,39 +264,7 @@ function Invoke-iTopRestMethod {
 		$Content = Invoke-iTopRestMethod -Environment $Environment -JsonData $JsonData
 
 	
-		# iTop API did not return an error
-		If($null -eq $Content.code) {
-            throw "iTop API did not return expected data: $($Content)"
-        }
-        ElseIf($Content.code -eq 0) {
-	
-			[Array]$Objects = @()
-		
-			if($null -ne $Content.objects) {
-				$Content.objects | Get-Member -MemberType NoteProperty | ForEach-Object {
-					# Gets the properties for each object
-					$Object = ($Content.objects | Select-Object -ExpandProperty $_.Name)
-				
-					# Cast 'fields' to System.Collections.Hashtable 
-					$RecastedFields = [System.Collections.Hashtable]@{};
-				
-					$Object.fields | Get-Member -MemberType NoteProperty | ForEach-Object {
-						$RecastedFields."$($_.Name)" = $Object.fields."$($_.Name)"
-					}
-				
-					$Object.fields = $RecastedFields
-				
-					$Objects += $Object
-				}
-			}
-
-			return ,$Objects
-		
-		}
-		# iTop API did return an error
-		else {
-			throw "iTop API returned an error: $($Content.code) - $($Content.message)"
-		}
+		return ConvertFrom-iTopApiResponse -Content $Content
 		
 	}
 
@@ -304,39 +328,7 @@ function Invoke-iTopRestMethod {
 		$Content = Invoke-iTopRestMethod -Environment $Environment -JsonData $JsonData
 	
 		
-		# iTop API did not return an error
-		If($null -eq $Content.code) {
-            throw "iTop API did not return expected data: $($Content)"
-        }
-        ElseIf($Content.code -eq 0) {
-		
-			[Array]$Objects = @()
-			
-			if($null -ne $Content.objects) {
-				$Content.objects | Get-Member -MemberType NoteProperty | ForEach-Object {
-					# Gets the properties for each object
-					$Object = ($Content.objects | Select-Object -ExpandProperty $_.Name)
-					
-					# Cast 'fields' to System.Collections.Hashtable 
-					$RecastedFields = [System.Collections.Hashtable]@{};
-					
-					$Object.fields | Get-Member -MemberType NoteProperty | ForEach-Object {
-						$RecastedFields."$($_.Name)" = $Object.fields."$($_.Name)"
-					}
-					
-					$Object.fields = $RecastedFields
-					
-					$Objects += $Object
-				}
-			}
-
-			return ,$Objects
-			
-		}
-		# iTop API did return an error
-		else {
-			throw "iTop API returned an error: $($Content.code) - $($Content.message)"
-		}
+		return ConvertFrom-iTopApiResponse -Content $Content
 		 
 		
 	}
@@ -440,39 +432,7 @@ function Invoke-iTopRestMethod {
 
 		# Valid HTTP response
 		
-		# iTop API did not return an error
-		If($null -eq $Content.code) {
-            throw "iTop API did not return expected data. Response: $($Content)"
-        }
-        ElseIf($Content.code -eq 0) {
-		
-			[Array]$Objects = @()
-			
-			if($null -ne $Content.objects) {
-				$Content.objects | Get-Member -MemberType NoteProperty | ForEach-Object {
-					# Gets the properties for each object
-					$Object = ($Content.objects | Select-Object -ExpandProperty $_.Name)
-					
-					# Cast 'fields' to System.Collections.Hashtable 
-					$RecastedFields = [System.Collections.Hashtable]@{};
-					
-					$Object.fields | Get-Member -MemberType NoteProperty | ForEach-Object {
-						$RecastedFields."$($_.Name)" = $Object.fields."$($_.Name)"
-					}
-					
-					$Object.fields = $RecastedFields
-					
-					$Objects += $Object
-				}
-			}
-
-			return ,$Objects
-			
-		}
-		# iTop API did return an error
-		else {
-			throw "iTop API returned an error: $($Content.code) - $($Content.message)"
-		}
+		return ConvertFrom-iTopApiResponse -Content $Content
 		 
 		
 	}
@@ -559,39 +519,7 @@ function Invoke-iTopRestMethod {
  
 	
 		
-		# iTop API did not return an error
-		If($null -eq $Content.code) {
-            throw "iTop API did not return expected data: $($Content)"
-        }
-        ElseIf($Content.code -eq 0) {
-		
-			[Array]$Objects = @()
-			
-			if($null -ne $Content.objects) {
-				$Content.objects | Get-Member -MemberType NoteProperty | ForEach-Object {
-					# Gets the properties for each object
-					$Object = ($Content.objects | Select-Object -ExpandProperty $_.Name)
-					
-					# Cast 'fields' to System.Collections.Hashtable 
-					$RecastedFields = [System.Collections.Hashtable]@{};
-					
-					$Object.fields | Get-Member -MemberType NoteProperty | ForEach-Object {
-						$RecastedFields."$($_.Name)" = $Object.fields."$($_.Name)"
-					}
-					
-					$Object.fields = $RecastedFields
-					
-					$Objects += $Object
-				}
-			}
-
-			return ,$Objects
-			
-		}
-		# iTop API did return an error
-		else {
-			throw "iTop API returned an error: $($Content.code) - $($Content.message)"
-		}
+		return ConvertFrom-iTopApiResponse -Content $Content
 
 	 }
 	
