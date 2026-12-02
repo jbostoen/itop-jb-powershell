@@ -53,13 +53,54 @@ if($Environments.Count -eq 0) {
 
 function merge ($target, $source) {
     $source.psobject.Properties | ForEach-Object {
-        if ($_.TypeNameOfValue -eq 'System.Management.Automation.PSCustomObject' -and $target."$($_.Name)" ) {
+        if ($_.Value -is [PSCustomObject] -and $target.PSObject.Properties[$_.Name].Value -is [PSCustomObject]) {
             merge $target."$($_.Name)" $_.Value
         }
         else {
             $target | Add-Member -MemberType $_.MemberType -Name $_.Name -Value $_.Value -Force
         }
     }
+}
+
+function Resolve-iTopEnvironmentInheritance {
+    param(
+        [PSCustomObject] $Settings,
+        [string] $Directory,
+        [string[]] $Chain
+    )
+
+    If($Settings.PSObject.Properties.Name -notcontains "InheritFrom") {
+        return $Settings
+    }
+
+    # The name is used to build a file path, so only plain names are accepted.
+    $sParent = [string]$Settings.InheritFrom
+    If($sParent -notmatch "^[A-Za-z][A-Za-z0-9_\-]*$") {
+        Write-Error "Invalid InheritFrom value in environment '$($Chain[0])': $($sParent)"
+        return $null
+    }
+
+    If($Chain -contains $sParent) {
+        Write-Error "Circular InheritFrom in environment '$($Chain[0])': $($Chain -Join ' > ') > $($sParent)"
+        return $null
+    }
+
+    $sParentFile = "$($Directory)\$($sParent).json"
+    If((Test-Path -LiteralPath $sParentFile -PathType Leaf) -eq $false) {
+        Write-Error "Environment '$($Chain[0])' inherits from '$($sParent)', but $($sParentFile) does not exist."
+        return $null
+    }
+
+    $oParent = Get-Content -LiteralPath $sParentFile -Raw | ConvertFrom-Json
+
+    # The parent may inherit from another environment itself.
+    $oParent = Resolve-iTopEnvironmentInheritance -Settings $oParent -Directory $Directory -Chain ($Chain + $sParent)
+    If($null -eq $oParent) {
+        return $null
+    }
+
+    merge $oParent $Settings
+    return $oParent
 }
 
 # Perform actions on several environments
@@ -80,11 +121,11 @@ $Environments | ForEach-Object {
     # Inheritance
     If($UnmodifiedSettings.PSObject.Properties.Name -contains "InheritFrom") {
 
-        $ParentJSON = Get-Content -Path "$($_.DirectoryName)\$($UnmodifiedSettings.InheritFrom).json" -Raw
-        $ParentSettings = $ParentJSON | ConvertFrom-Json
-        $FinalSettings = $ParentSettings
-
-        merge $FinalSettings $UnmodifiedSettings
+        $FinalSettings = Resolve-iTopEnvironmentInheritance -Settings $UnmodifiedSettings -Directory $_.DirectoryName -Chain @($EnvName)
+        If($null -eq $FinalSettings) {
+            # The problem was reported already. This environment is skipped.
+            return
+        }
 
         $SettingsJSON = $FinalSettings | ConvertTo-Json
 
