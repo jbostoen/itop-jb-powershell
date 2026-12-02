@@ -86,7 +86,7 @@ $Environments | ForEach-Object {
 
         merge $FinalSettings $UnmodifiedSettings
 
-        $SettingsJSON = $FinalSettings | ConvertTo-Json
+        $SettingsJSON = $FinalSettings | ConvertTo-Json -Depth 100
 
 
     }
