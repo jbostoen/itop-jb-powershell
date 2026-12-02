@@ -202,6 +202,75 @@ Using module iTop.Environments
 
 #region Extension-related functions
 
+	<#
+	 .Synopsis
+	 Reads a text file as lines (without altering anything). Supporting function.
+
+	 .Parameter Path
+	 Path to the file.
+	#>
+	function Read-iTopTextFile {
+
+		param(
+			[Parameter(Mandatory=$True)][String] $Path
+		)
+
+		$sRaw = [System.IO.File]::ReadAllText($Path)
+		If($sRaw.Length -eq 0) {
+			return @()
+		}
+
+		$aLines = @($sRaw -split "\r?\n")
+		If($sRaw.EndsWith("`n")) {
+			$aLines = $aLines[0..($aLines.Count - 2)]
+		}
+
+		return $aLines
+
+	}
+
+	<#
+	 .Synopsis
+	 Writes lines back to a text file, but only if the content changed. Keeps the line endings, the trailing newline and the BOM (if any); never adds a BOM. Supporting function.
+
+	 .Parameter Lines
+	 Lines to write.
+
+	 .Parameter Path
+	 Path to the file.
+	#>
+	function Write-iTopTextFile {
+
+		param(
+			[Parameter(Mandatory=$True)][String] $Path,
+			[Parameter(Mandatory=$False)][AllowNull()][AllowEmptyCollection()][String[]] $Lines
+		)
+
+		$sRaw = [System.IO.File]::ReadAllText($Path)
+		If($sRaw.Length -eq 0) {
+			return
+		}
+
+		$sEol = "`n"
+		If($sRaw.Contains("`r`n")) {
+			$sEol = "`r`n"
+		}
+
+		$sNew = (@($Lines) -Join $sEol)
+		If($sRaw.EndsWith("`n")) {
+			$sNew += $sEol
+		}
+
+		If($sNew -ceq $sRaw) {
+			return
+		}
+
+		$aBytes = [System.IO.File]::ReadAllBytes($Path)
+		$bBom = ($aBytes.Length -ge 3 -and $aBytes[0] -eq 0xEF -and $aBytes[1] -eq 0xBB -and $aBytes[2] -eq 0xBF)
+		[System.IO.File]::WriteAllText($Path, $sNew, [System.Text.UTF8Encoding]::new($bBom))
+
+	}
+
 
 	function New-iTopExtension {
 	<#
@@ -269,7 +338,7 @@ Using module iTop.Environments
 
 		$Files | ForEach-Object {
 		
-			[String]$C = (Get-Content $_.FullName -Raw)
+			[String]$C = [System.IO.File]::ReadAllText($_.FullName)
 		
 			# Parameters
 			$C = $C.replace('{{ ext_Name }}', $Name)
@@ -289,7 +358,7 @@ Using module iTop.Environments
 			$C = $C.replace('{{ ext_Year }}', $(Get-Date -Format "yyyy"))
 			$C = $C.replace('{{ ext_TimeStamp }}', $(Get-Date -Format "yyyy-MM-dd HH:mm:ss") )
 		
-			$C | Set-Content $_.FullName
+			[System.IO.File]::WriteAllText($_.FullName, $C, [System.Text.UTF8Encoding]::new($false))
 		}
 
 		Write-Host "Created extension $($Name) from template in $Extension_Source"
@@ -409,15 +478,15 @@ Using module iTop.Environments
 
 		$Files | Where-Object { $_.Name -like "datamodel.*.xml" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			$Content = $Content -Replace '<itop_design xmlns:xsi="http:\/\/www\.w3\.org\/2001\/XMLSchema-instance" version="[0-9]\.[0-9]"', "<itop_design xmlns:xsi=`"http://www.w3.org/2001/XMLSchema-instance`" version=`"$($EnvSettings.Extensions.VersionDataModel)`"" 
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 
 		}
 
 		$Files | Where-Object { $_.Name -eq "extension.xml" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			
 			# General iTop extension release info
 			$Content = $Content -Replace "<version>.*<\/version>", "<version>$($sVersionExtensions)</version>" 
@@ -425,7 +494,7 @@ Using module iTop.Environments
 			$Content = $Content -Replace "<release_date>.*<\/release_date>", "<release_date>$(Get-Date -Format 'yyyy-MM-dd')</release_date>" 
 			$Content = $Content -Replace "<itop_version_min>.*<\/itop_version_min>", "<itop_version_min>$($EnvSettings.Extensions.VersionMin)</itop_version_min>"
 			
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 			
 		}
 
@@ -434,10 +503,10 @@ Using module iTop.Environments
 
 			$_.Name -match "^(.*)\.(.*)\.(.*)$" | Out-Null
 			$SModuleShortName = $Matches[2] # magic
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			$Content = $Content -Replace "'$($SModuleShortName)\/(.*)',", `
 				"'$($SModuleShortName)/$($sVersionExtensions)',"
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 
 		}
 
@@ -445,7 +514,7 @@ Using module iTop.Environments
 		# Update any PHP or XML file
 		$Files | Where-Object { $_.Name -match "\.(php|xml)$" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			$Content = $Content -Replace "^([\s]{0,})\* @version([\s]{1,}).*", "`${1}* @version`${2}$($sVersionExtensions)"
 
 			$Content = $Content -Replace "const MODULE_VERSION = '(.*?)';", "const MODULE_VERSION = '$($sVersionExtensions)';"
@@ -456,7 +525,7 @@ Using module iTop.Environments
 			$Content = $Content -Replace "$($(Get-Date).ToString("yyyy"))-$($(Get-Date).ToString("yyyy"))", `
 				$(Get-Date).ToString("yyyy")`
 
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 
 
 		}
@@ -467,33 +536,33 @@ Using module iTop.Environments
 		# Update any BAT file
 		$Files | Where-Object { $_.Name -like "*.bat" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			$Content = $Content -Replace "^REM version[\s]{1,}.*", "REM version     $($sVersionTimeStamp)"			
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 		}
 		
 		# Update any PS1/PSM1 file
 		$Files | Where-Object { $_.Name -match "\.(ps1|psm1)$" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			$Content = $Content `
 				-Replace "^# version[\s]{1,}.*",  "# version     $($sVersionTimeStamp)"			
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 		}
 
 		# Update any SH file
 		$Files | Where-Object { $_.Name -like "*.sh" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			$Content = $Content `
 				-Replace "^# version[\s]{1,}.*", "# version     $($sVersionTimeStamp)"			
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 		}
 
 		# Update any MarkDown (.md) or Twig file
 		$Files | Where-Object { $_.Name -match "\.(md|twig)$" } | Foreach-Object {
 
-			$Content = Get-Content $_.FullName
+			$Content = Read-iTopTextFile -Path $_.FullName
 			# Formats: 
 			# Copyright (C) 2020 Jeffrey Bostoen
 			# Copyright (C) 2020-2023 Jeffrey Bostoen
@@ -501,7 +570,7 @@ Using module iTop.Environments
 				-Replace "Copyright \((?:C|c)\) ((20[0-9]{2})(?:\-| \- |)(20[0-9]{2}|))\s+?([A-Za-z0-9 \-]{1,})",  "Copyright (c) `${2}-$($sYear) `${4}" `
 				-Replace "$($sYear)-$($sYear)",  $sYear
 
-			$Content | Set-Content $_.FullName
+			Write-iTopTextFile -Path $_.FullName -Lines $Content
 		}
 
 	}
