@@ -332,21 +332,29 @@ Using module iTop.Environments
 		# Rename directory 
 		Move-Item -Path "$($Path)\$($From)" -Destination "$($Path)\$($To)" 
 
-		# Rename all files containing the string
-		# This searches for default patterns only.
-		$Files = Get-ChildItem -Path "$($Path)\$($To)\*" -Include "*.$($From).php", "*.$($From).xml", "extension.xml", "readme.md"
+		# Rename all files containing the string.
+		# This searches for default patterns only (also in subfolders such as "dictionaries").
+		$ExtensionDirectory = "$($Path)\$($To)"
+		$Files = Get-ChildItem -Path $ExtensionDirectory -File -Recurse | Where-Object {
+			$_.FullName.Substring($ExtensionDirectory.Length) -notmatch '\\(vendor|node_modules|\.git)\\' -and (
+				$_.Name.EndsWith(".$($From).php", [System.StringComparison]::OrdinalIgnoreCase) -or
+				$_.Name.EndsWith(".$($From).xml", [System.StringComparison]::OrdinalIgnoreCase) -or
+				($_.DirectoryName -eq $ExtensionDirectory -and ($_.Name -eq "extension.xml" -or $_.Name -eq "readme.md"))
+			)
+		}
 
 		$Files | ForEach-Object {
-		
-			# Replace content within those files found above
-			[String]$content = (Get-Content "$($Path)\$($To)\$($_.Name)" -Raw)	
-			$content = $content.replace($From , $To )
-			$content | Set-Content "$($Path)\$($To)\$($_.Name)"
-		
+
+			# Replace content within those files found above.
+			[String]$content = (Get-Content -LiteralPath $_.FullName -Raw)
+			$content = $content.replace($From, $To)
+			Set-Content -LiteralPath $_.FullName -Value $content -NoNewline -Encoding utf8NoBOM -ErrorAction Stop
+
 			# Rename files.
-			Move-Item -Path "$($_.Directory.FullName)\$($_.Name)" -Destination "$($_.Directory.FullName)\$($_.Name -Replace $($From),$($To) )"
-		
+			Move-Item -LiteralPath $_.FullName -Destination "$($_.Directory.FullName)\$($_.Name.Replace($From, $To))" -ErrorAction Stop
+
 		}
+
 
 		Write-Host "Renamed extension from $($From) to $($To)"
 
