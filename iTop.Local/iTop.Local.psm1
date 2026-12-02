@@ -401,7 +401,7 @@ Using module iTop.Environments
         }
 		
 		$sVersionTimeStamp = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
-		$sVersionExtensions = "$($EnvSettings.Extensions.VersionMin -Replace '\.[0-9]$', '').$(Get-Date -Format "yyMMdd")"
+		$sVersionExtensions = "$($EnvSettings.Extensions.VersionMin -Replace '\.[0-9]+$', '').$(Get-Date -Format "yyMMdd")"
 		$sYear = $(Get-Date).ToString("yyyy")
 		
 		# Either add code to do more proper filtering or just make sure it's only applied to a subset of extenions.
