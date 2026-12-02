@@ -382,7 +382,7 @@ Using module iTop.Environments
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		$sExtensionPath = $EnvSettings.Extensions.Path
 		
-		if($Folder -ne $null) {
+		if(![string]::IsNullOrEmpty($Folder)) {
 		
 			$sExtensionPath += "\" + $Folder
 			
