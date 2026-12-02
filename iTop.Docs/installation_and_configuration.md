@@ -81,7 +81,6 @@ Here is a full example. Remove all comments (prefixed by //)!
 			"Path":  "C:\\xampp\\htdocs\\iTop\\web",
 			
 			// Note: the name of the iTop environment is read from the variable "Environment" (see "Variables" above).
-			// If it is not defined, "production" is assumed where a name is needed.
 		
 			// Only relevant for unattended install of iTop.
 			// More info: https://www.itophub.io/wiki/page?id=latest:advancedtopics:automatic_install

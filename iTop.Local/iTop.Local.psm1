@@ -605,7 +605,7 @@ Using module iTop.Environments
 	 XML-node to process
 	 
 	 .Example
-	 Get-iTopClassesFromNode -xmlNode $xmlNode -recurse $False
+	 Get-iTopClassFromNode -xmlNode $xmlNode -recurse $False
 
 	#>
 	function Get-iTopClassFromNode() { 
