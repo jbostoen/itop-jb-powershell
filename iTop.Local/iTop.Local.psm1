@@ -4,6 +4,29 @@ Using module iTop.Environments
 
 	<#
 	 .Synopsis
+	 Verifies that a setting is configured for the environment. Supporting function.
+
+	 .Parameter Name
+	 Name of the setting (used in the error message).
+
+	 .Parameter Value
+	 Value of the setting.
+	#>
+	function Confirm-iTopSetting {
+
+		param(
+			[Parameter(Mandatory=$False)] $Value,
+			[Parameter(Mandatory=$True)][String] $Name
+		)
+
+		If([string]::IsNullOrWhiteSpace($Value)) {
+			throw "Setting '$($Name)' is not configured for this environment."
+		}
+
+	}
+
+	<#
+	 .Synopsis
 	 Installs iTop unattended.
 
 	 .Description
@@ -36,6 +59,9 @@ Using module iTop.Environments
         $UpgradeXML = $EnvSettings.App.UnattendedInstall.UpgradeXML
 		$InstallXML = $EnvSettings.App.UnattendedInstall.InstallXML
 		$PhpExe = $EnvSettings.PHP.Path
+
+		Confirm-iTopSetting -Name "App.UnattendedInstall.Script" -Value $InstallScript
+		Confirm-iTopSetting -Name "PHP.Path" -Value $PhpExe
 		
 		If((Test-Path -Path $InstallScript) -eq $False) {
 			throw "Unattended install script not found: $($InstallScript). Download the script from a Combodo source (iTop Wiki or GitHub), or specify a correct location."
@@ -117,6 +143,9 @@ Using module iTop.Environments
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		
 	
+
+		Confirm-iTopSetting -Name "App.Path" -Value $EnvSettings.App.Path
+		Confirm-iTopSetting -Name "App.ConfigFile" -Value $EnvSettings.App.ConfigFile
 
 		If((Test-Path -Path $EnvSettings.App.ConfigFile) -eq $True) {
 			Get-Item -Path $EnvSettings.App.ConfigFile | Set-ItemProperty -Name IsReadOnly -Value $False
@@ -242,6 +271,8 @@ Using module iTop.Environments
 			throw "The extension's name preferably starts with an alphabetical character. Furthermore, it preferably consists of alphanumerical characters or hyphens (-) only."
 		}
 
+		Confirm-iTopSetting -Name "Extensions.Path" -Value $EnvSettings.Extensions.Path
+
 		$Extension_Source = "$PSScriptRoot\data\template"
 		$Extension_Destination = "$($EnvSettings.Extensions.Path)\$($Name)"
 
@@ -328,6 +359,7 @@ Using module iTop.Environments
 		
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		$Path = $EnvSettings.Extensions.Path
+		Confirm-iTopSetting -Name "Extensions.Path" -Value $Path
 		
 		# Rename directory 
 		Move-Item -Path "$($Path)\$($From)" -Destination "$($Path)\$($To)" 
@@ -381,6 +413,7 @@ Using module iTop.Environments
 		
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		$sExtensionPath = $EnvSettings.Extensions.Path
+		Confirm-iTopSetting -Name "Extensions.Path" -Value $sExtensionPath
 		
 		if($Folder -ne $null) {
 		
@@ -531,7 +564,10 @@ Using module iTop.Environments
 
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 
-        $CLIArgs = @(
+        Confirm-iTopSetting -Name "PHP.Path" -Value $EnvSettings.PHP.Path
+		Confirm-iTopSetting -Name "App.Path" -Value $EnvSettings.App.Path
+
+		$CLIArgs = @(
 			"--auth_user=$($EnvSettings.Cron.User)",
 			"--auth_pwd=$($EnvSettings.Cron.Password)",
 			"--verbose=1"
