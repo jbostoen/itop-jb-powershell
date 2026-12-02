@@ -432,10 +432,10 @@ Using module iTop.Environments
 		# Update module files
 		$Files | Where-Object { $_.Name -like  "module.*.php" } | Foreach-Object {
 
-			$_.Name -match "^(.*)\.(.*)\.(.*)$" | Out-Null
-			$SModuleShortName = $Matches[2] # magic
+			# The module short name is everything between "module." and the file extension.
+			$SModuleShortName = $_.BaseName.Substring("module.".Length)
 			$Content = Get-Content $_.FullName
-			$Content = $Content -Replace "'$($SModuleShortName)\/(.*)',", `
+			$Content = $Content -Replace "'$([regex]::Escape($SModuleShortName))\/(.*)',", `
 				"'$($SModuleShortName)/$($sVersionExtensions)',"
 			$Content | Set-Content $_.FullName
 
