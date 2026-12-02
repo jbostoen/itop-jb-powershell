@@ -292,7 +292,7 @@ Using module iTop.Environments
 			$C | Set-Content $_.FullName
 		}
 
-		Write-Host "Created extension $($Name) from template in $Extension_Source"
+		Write-Host "Created extension $($Name) from template in $Extension_Destination"
 
 	}
 
