@@ -198,11 +198,11 @@ Class iTopEnvironment : System.Management.Automation.IValidateSetValuesGenerator
 		$Environments = $Script:iTopEnvironments
 		
 		# Return specific environment, not the whole list?
-		If($null -ne $Environment) {
+		If(![string]::IsNullOrEmpty($Environment)) {
 
 			$FoundEnvironment = $Environments."$Environment"
 			
-			if($null -eq $FoundEnvironment -and $null -ne $Environment -and "" -ne $Environment) {
+			if($null -eq $FoundEnvironment) {
 				throw "Environment '$($Environment)' was not defined (case sensitive!)"
 			}
 
