@@ -329,8 +329,19 @@ Using module iTop.Environments
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		$Path = $EnvSettings.Extensions.Path
 		
+		# Validate names: prevents path traversal and wildcard characters.
+		If($From -notmatch "^[A-Za-z0-9][A-Za-z0-9_\-]*$" -or $To -notmatch "^[A-Za-z0-9][A-Za-z0-9_\-]*$") {
+			throw "Extension names may only consist of alphanumerical characters, underscores or hyphens (-)."
+		}
+		If((Test-Path -Path "$($Path)\$($From)" -PathType Container) -eq $false) {
+			throw "The extension folder $($Path)\$($From) does not exist."
+		}
+		If((Test-Path -Path "$($Path)\$($To)") -eq $true) {
+			throw "The destination folder $($Path)\$($To) already exists."
+		}
+
 		# Rename directory 
-		Move-Item -Path "$($Path)\$($From)" -Destination "$($Path)\$($To)" 
+		Move-Item -Path "$($Path)\$($From)" -Destination "$($Path)\$($To)" -ErrorAction Stop 
 
 		# Rename all files containing the string
 		# This searches for default patterns only.
@@ -344,7 +355,7 @@ Using module iTop.Environments
 			$content | Set-Content "$($Path)\$($To)\$($_.Name)"
 		
 			# Rename files.
-			Move-Item -Path "$($_.Directory.FullName)\$($_.Name)" -Destination "$($_.Directory.FullName)\$($_.Name -Replace $($From),$($To) )"
+			Move-Item -Path "$($_.Directory.FullName)\$($_.Name)" -Destination "$($_.Directory.FullName)\$($_.Name.Replace($From, $To))" -ErrorAction Stop
 		
 		}
 
