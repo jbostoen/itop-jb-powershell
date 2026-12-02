@@ -359,7 +359,7 @@ Using module iTop.Environments
 
 	 .Description
 	 Sets iTop extension release info. Goes over every PHP file, every datamodel XML and every script file (.bat, .ps1, .psm1, .sh) in the specified iTop's extension folder.
-	 Warning: ignores any files in "template" folder.
+	 Warning: ignores any files in "template", "vendor", "node_modules" and ".git" folders.
 	 
 	 .Parameter Environment
 	 Environment name
@@ -405,7 +405,8 @@ Using module iTop.Environments
 		$sYear = $(Get-Date).ToString("yyyy")
 		
 		# Either add code to do more proper filtering or just make sure it's only applied to a subset of extenions.
-		$Files = Get-ChildItem -Path $sExtensionPath -File -Recurse | Where-Object { $_.DirectoryName -notmatch '\\template$' }
+		# Third-party code and template files must never be altered.
+		$Files = Get-ChildItem -Path $sExtensionPath -File -Recurse | Where-Object { $_.FullName.Substring($sExtensionPath.Length) -notmatch '\\(template|vendor|node_modules|\.git)\\' }
 
 		$Files | Where-Object { $_.Name -like "datamodel.*.xml" } | Foreach-Object {
 
