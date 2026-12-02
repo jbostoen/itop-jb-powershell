@@ -18,7 +18,7 @@ Using module iTop.Environments
 	 .Parameter Force
 	 Switch. Forces removal of .maintenance and .readonly files if present (which block new setup executions), unsets read-only flag of configuration file.
 	 
-	 .Exampleset-itopetension
+	 .Example
 	 Install-iTopUnattended
 
 	#>
@@ -570,7 +570,7 @@ Using module iTop.Environments
 	 Process child classes. Defaults to $true.
 	 
 	 .Example
-	 Get-iTopClassesFromNode -recurse $False
+	 Get-iTopClass -Recurse $False
 
 	#>
 	function Get-iTopClass() { 

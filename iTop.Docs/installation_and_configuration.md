@@ -14,7 +14,7 @@ You can add more environments by adding an '**<environment-name>**.json' file in
 For PowerShell 5.x, this is likely `%UserProfile%\Documents\WindowsPowerShell\Modules\iTop\environments` .
 For PowerShell 7.x, this is likely `%UserProfile%\Documents\PowerShell\Modules\iTop\environments` .
 
-⚠ To be future proof: only use alphabetical characters, numbers or underscores in the filenames.  
+⚠ To be future proof: only use alphabetical characters, numbers, underscores or hyphens in the filenames (starting with a letter).  
 Some words are reserved words in PowerShell, so this module will not use "default.json" as a name.
 
 
@@ -80,9 +80,8 @@ Here is a full example. Remove all comments (prefixed by //)!
 			// Local path to an iTop installation.
 			"Path":  "C:\\xampp\\htdocs\\iTop\\web",
 			
-			// Name of the iTop environment. For 99% of the use cases, this will be "production".
-			// Only when working with different iTop environment names, this needs to be adjusted.
-			"Environment":  "%Environment%",
+			// Note: the name of the iTop environment is read from the variable "Environment" (see "Variables" above).
+			// If it is not defined, "production" is assumed where a name is needed.
 		
 			// Only relevant for unattended install of iTop.
 			// More info: https://www.itophub.io/wiki/page?id=latest:advancedtopics:automatic_install
@@ -91,7 +90,7 @@ Here is a full example. Remove all comments (prefixed by //)!
 				"Script":  "C:\\xampp\\htdocs\\iTop\\web\\toolkit\\unattended_install.php", 
 				// These settings point to the unattended XML file.
 				"InstallXML":  "C:\\xampp\\htdocs\\iTop\\web\\toolkit\\unattended_install.xml",
-				"UpgradeXML":  "C:\\xampp\\htdocs\\iTop\\web\\toolkit\\unattended_upgrade.xml",
+				"UpgradeXML":  "C:\\xampp\\htdocs\\iTop\\web\\toolkit\\unattended_upgrade.xml"
 			},
 			
 			// The short code of the language files that should be kept by default.
