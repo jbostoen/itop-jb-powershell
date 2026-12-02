@@ -531,19 +531,49 @@ Using module iTop.Environments
 
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 
-        $CLIArgs = @(
-			"--auth_user=$($EnvSettings.Cron.User)",
-			"--auth_pwd=$($EnvSettings.Cron.Password)",
-			"--verbose=1"
-		)
+		# The credentials are passed through a temporary parameter file, so they do not show up in the command line (process list).
+		# iTop treats everything after a '#' as a comment and trims values. Such passwords can only be passed as an argument.
+		$sCronPassword = [string]$EnvSettings.Cron.Password
+		$sParamFile = $null
+		If($sCronPassword -match "#" -or $sCronPassword -ne $sCronPassword.Trim()) {
+			Write-Warning "The cron password contains a '#' or leading/trailing whitespace: it must be passed as a command line argument and is visible in the process list."
+			$CLIArgs = @(
+				"--auth_user=$($EnvSettings.Cron.User)",
+				"--auth_pwd=$($sCronPassword)",
+				"--verbose=1"
+			)
+		}
+		Else {
+			$sParamFile = [System.IO.Path]::GetTempFileName()
+			$CLIArgs = @(
+				"--param_file=$($sParamFile)",
+				"--verbose=1"
+			)
+		}
 
-        If($null -ne $EnvSettings.Variables.Environment) {
-            $CLIArgs += "--switch_env=$($EnvSettings.Variables.Environment)"
-        }
+		If($null -ne $EnvSettings.Variables.Environment) {
+			$CLIArgs += "--switch_env=$($EnvSettings.Variables.Environment)"
+		}
 
-		# c:\xampp\php\php.exe c:\xampp\htdocs\itop\web\webservices\cron.php --auth_user=admin --auth_pwd=**** --verbose=1
-        Write-Host "$($EnvSettings.PHP.Path) $($EnvSettings.App.Path)\webservices\cron.php --auth_user=$($EnvSettings.Cron.User) --auth_pwd=**** --verbose=1"
-		& $EnvSettings.PHP.Path "$($EnvSettings.App.Path)\webservices\cron.php" @CLIArgs
+		try {
+
+			If($null -ne $sParamFile) {
+				Set-Content -Path $sParamFile -Value @("auth_user=$($EnvSettings.Cron.User)", "auth_pwd=$($sCronPassword)") -Encoding utf8NoBOM
+			}
+
+			# c:\xampp\php\php.exe c:\xampp\htdocs\itop\web\webservices\cron.php --param_file=<file> --verbose=1
+			Write-Host "$($EnvSettings.PHP.Path) $($EnvSettings.App.Path)\webservices\cron.php $($CLIArgs -Join ' ' -Replace '--auth_pwd=.*?( --|$)', '--auth_pwd=****$1')"
+			& $EnvSettings.PHP.Path "$($EnvSettings.App.Path)\webservices\cron.php" @CLIArgs
+
+		}
+		finally {
+
+			# The temporary file contains the credentials: always remove it.
+			If($null -ne $sParamFile) {
+				Remove-Item -Path $sParamFile -Force -ErrorAction SilentlyContinue
+			}
+
+		}
 		
 	}
 	
