@@ -35,6 +35,9 @@ $Paths | ForEach-Object {
 
         $Environments = Get-ChildItem -Path $EnvironmentPath -Include "*.json" -Recurse
 
+        # Remember where the configuration was found, so changes can be persisted there.
+        $Script:iTopEnvironmentsPath = $EnvironmentPath
+
 		# Do not scan the other folders anymore.
         return
 
@@ -156,24 +159,34 @@ Class iTopEnvironment : System.Management.Automation.IValidateSetValuesGenerator
 	 
 	#>
 		param(
-			[Parameter(Mandatory=$true)][ValidateSet([iTopEnvironment])][string] $Environment,
+			[Parameter(Mandatory=$true)][ValidatePattern("^[A-Za-z][A-Za-z0-9_\-]*$")][string] $Environment,
 			[Parameter(Mandatory=$true)][PSCustomObject] $Settings,
 			[Parameter(Mandatory=$false)][Boolean] $Persistent = $False
 		)
 	 
-		$Script:iTopEnvironments."$Environment" = $Settings
-		
+		If($Environment -eq "default") {
+			throw "'default' is a reserved name and cannot be used as an environment name."
+		}
+
+		If($Script:iTopEnvironments.PSObject.Properties.Name -contains $Environment) {
+			$Script:iTopEnvironments."$Environment" = $Settings
+		}
+		Else {
+			Add-Member -InputObject $Script:iTopEnvironments -NotePropertyName $Environment -NotePropertyValue $Settings
+		}
+
 		If($Persistent -eq $True) {
 
-			If($PsISE) {
-				# Workaround for PowerShell ISE
-				$EnvironmentPath = "$($env:USERPROFILE)\Documents\WindowsPowerShell\Modules\iTop\environments"
-			}
-			Else {
+			# The folder the configuration was loaded from; defaults to the module's folder.
+			$EnvironmentPath = $Script:iTopEnvironmentsPath
+			If([string]::IsNullOrEmpty($EnvironmentPath)) {
 				$EnvironmentPath = "$($PSScriptRoot)\environments"
 			}
-			
-			$Settings | ConvertTo-JSON | Out-File "$($EnvironmentPath)\$($Environment).json"
+			If((Test-Path -Path $EnvironmentPath) -eq $False) {
+				New-Item -Path $EnvironmentPath -ItemType Directory -Force | Out-Null
+			}
+
+			$Settings | ConvertTo-Json -Depth 100 | Set-Content -Path "$($EnvironmentPath)\$($Environment).json" -Encoding utf8NoBOM
 
 		}
 	 
