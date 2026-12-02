@@ -43,46 +43,65 @@ function Invoke-iTopRestMethod {
 				"json_data" = (ConvertTo-JSON $JsonData -Depth 10)
 			}
 
-            Switch -Regex ($EnvSettings.API.Url) {
+			# The login mode is read from the query string of the URL.
+			$LoginMode = $null
+			If($EnvSettings.API.Url -match "[?&]login_mode=([^&#]+)") {
+				$LoginMode = $Matches[1]
+			}
 
-                "login_mode=url" {
-					
+			Switch($LoginMode) {
+
+				"url" {
+
 					$ArgData.auth_user = $EnvSettings.API.User
 					$ArgData.auth_pwd = $EnvSettings.API.Password
-					
-                    break
-                }
 
-                "login_mode=basic" {
-					
-                    # Only in PowerShell 6 there seems to be support for -Authentication Basic
-                    # For Basic Authentication:
-                    $Base64AuthInfo = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(("{0}:{1}" -f $EnvSettings.API.User,$EnvSettings.API.Password)))
+					break
+				}
+
+				"basic" {
+
+					# Only in PowerShell 6 there seems to be support for -Authentication Basic
+					# For Basic Authentication (UTF-8, so non-ASCII characters in credentials survive):
+					$Base64AuthInfo = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(("{0}:{1}" -f $EnvSettings.API.User,$EnvSettings.API.Password)))
 					$Headers.Authorization = "Basic {0}" -f $Base64AuthInfo
-					
-                    break
 
-                }
+					break
 
-                "login_mode=token" {
-					
+				}
+
+				"token" {
+
 					$Headers."Auth-Token" = $EnvSettings.API.Token
 
-                    break
+					break
 
-                }
+				}
 
-                default {
+				default {
 
-                    throw "Currently only basic and URL login modes are supported. Please add the login_mode parameter to the URL $($EnvSettings.API.Url)"
+					throw "Currently only the url, basic and token login modes are supported. Please add the login_mode parameter to the URL $($EnvSettings.API.Url)"
 
-                }
-            }
+				}
+			}
+
+			# Credentials sent over an unencrypted connection can be read by anyone on the network.
+			$ApiUri = $null
+			If([System.Uri]::TryCreate($EnvSettings.API.Url, [System.UriKind]::Absolute, [ref]$ApiUri) -and $ApiUri.Scheme -eq "http" -and !$ApiUri.IsLoopback) {
+				Write-Warning "The iTop API URL does not use HTTPS: credentials are sent unencrypted."
+			}
+
+			# Optional timeout (seconds). Without a setting, no timeout is applied.
+			$TimeoutArgs = @{}
+			If($null -ne $EnvSettings.API.TimeoutSec) {
+				$TimeoutArgs.TimeoutSec = [int]$EnvSettings.API.TimeoutSec
+			}
+
 
 			# By default, enable the certificate check.
 			$skipCertCheck = $EnvSettings.API.SkipCertificateCheck -eq $true
 
-			$Content = Invoke-RestMethod $EnvSettings.API.Url -Method "POST" -SkipCertificateCheck:$skipCertCheck -Body $ArgData -Headers $Headers
+			$Content = Invoke-RestMethod $EnvSettings.API.Url -Method "POST" -SkipCertificateCheck:$skipCertCheck -Body $ArgData -Headers $Headers @TimeoutArgs
 
             return $Content
 
