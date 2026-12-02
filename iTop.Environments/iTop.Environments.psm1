@@ -72,6 +72,7 @@ $Environments | ForEach-Object {
 	# While this current filter below may still be too strict, it allows for basic names.
     If($EnvName -notmatch "^[A-Za-z][A-Za-z0-9_\-]{0,}$" -or $EnvName -eq "default") {
         Write-Error "Invalid name for JSON file: $($EnvName)"
+        return
     }
 
     $SettingsJSON = Get-Content -Path $_.FullName -Raw
