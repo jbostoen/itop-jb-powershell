@@ -583,7 +583,32 @@ Using module iTop.Environments
 
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		
-		[Xml]$xmlDoc = Get-Content ($EnvSettings.App.Path + "\data\datamodel-$($EnvSettings.variables.Environment).xml")
+		If([string]::IsNullOrEmpty($EnvSettings.App.Path)) {
+			throw "Setting 'App.Path' is not configured for this environment."
+		}
+
+		# Name of the iTop environment. Defaults to "production".
+		$sITopEnvironment = $EnvSettings.Variables.Environment
+		If([string]::IsNullOrEmpty($sITopEnvironment)) {
+			$sITopEnvironment = $EnvSettings.App.Environment
+		}
+		If([string]::IsNullOrEmpty($sITopEnvironment)) {
+			$sITopEnvironment = "production"
+		}
+
+		$sDataModelFile = "$($EnvSettings.App.Path)\data\datamodel-$($sITopEnvironment).xml"
+		If((Test-Path -Path $sDataModelFile -PathType Leaf) -eq $false) {
+			throw "Compiled datamodel file not found: $($sDataModelFile)."
+		}
+
+		# Loading through the XML parser is considerably faster than reading the file line by line.
+		$xmlDoc = [Xml]::new()
+		$xmlDoc.Load((Get-Item -Path $sDataModelFile).FullName)
+
+		If($null -eq $xmlDoc.itop_design.classes.class) {
+			return @()
+		}
+
 		return (Get-iTopClassFromNode -Recurse $Recurse -XmlNode $xmlDoc.itop_design.classes.class -class $Class)
 
 	}
