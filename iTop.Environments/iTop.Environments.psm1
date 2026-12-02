@@ -104,8 +104,10 @@ $Environments | ForEach-Object {
         # Replace variables
         $FinalSettings.Variables.PSObject.Properties | ForEach-Object {
         
-            # Still needs to be converted to JSON, so escape backslash again
-            $SettingsJSON = $SettingsJSON -Replace "%$($_.Name)%", $($_.Value -replace "\\", "\\")
+            # The value ends up in JSON again, so it is JSON-escaped (without the surrounding quotes).
+            # The replacement is literal: no regular expression or substitution tokens are interpreted.
+            $sEscapedValue = ([string]$_.Value | ConvertTo-Json -Compress)
+            $SettingsJSON = $SettingsJSON.Replace("%$($_.Name)%", $sEscapedValue.Substring(1, $sEscapedValue.Length - 2), [System.StringComparison]::OrdinalIgnoreCase)
 
         }
 
