@@ -202,6 +202,39 @@ Using module iTop.Environments
 
 #region Extension-related functions
 
+	<#
+	 .Synopsis
+	 Escapes a value so it can safely be inserted into a template file. Supporting function.
+
+	 .Parameter Extension
+	 File extension of the template file (e.g. ".php").
+
+	 .Parameter Value
+	 Value to insert.
+	#>
+	function ConvertTo-iTopTemplateValue {
+
+		param(
+			[Parameter(Mandatory=$True)][AllowEmptyString()][String] $Value,
+			[Parameter(Mandatory=$True)][String] $Extension
+		)
+
+		Switch($Extension) {
+			# Single-quoted PHP strings.
+			".php" {
+				return $Value.Replace('\', '\\').Replace("'", "\'")
+			}
+			# CDATA sections.
+			".xml" {
+				return $Value.Replace(']]>', ']]]]><![CDATA[>')
+			}
+			default {
+				return $Value
+			}
+		}
+
+	}
+
 
 	function New-iTopExtension {
 	<#
@@ -273,8 +306,8 @@ Using module iTop.Environments
 		
 			# Parameters
 			$C = $C.replace('{{ ext_Name }}', $Name)
-			$C = $C.replace('{{ ext_Description }}', $Description)
-			$C = $C.replace('{{ ext_Label }}', $Label)
+			$C = $C.replace('{{ ext_Description }}', (ConvertTo-iTopTemplateValue -Value $Description -Extension $_.Extension))
+			$C = $C.replace('{{ ext_Label }}', (ConvertTo-iTopTemplateValue -Value $Label -Extension $_.Extension))
 
 			# Defaults from variables
 			$C = $C.replace('{{ ext_Url }}', $EnvSettings.Extensions.Url)
