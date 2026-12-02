@@ -43,7 +43,7 @@ Using module iTop.Environments
 		If($Clean.IsPresent -eq $false -and (Test-Path -Path $UpgradeXML) -eq $False) {
 			throw "Unattended upgrade install XML not found: $($UpgradeXML). Specify correct location"
 		}
-		If($Clean.IsPresent -eq $true -and $null -ne $InstallXML -and (Test-Path -Path $InstallXML) -eq $False) {
+		If($Clean.IsPresent -eq $true -and ([string]::IsNullOrEmpty($InstallXML) -or (Test-Path -Path $InstallXML) -eq $False)) {
 			throw "Unattended clean install XML not found: $($InstallXML). Specify correct location"
 		}
 		If((Test-Path -Path $PhpExe) -eq $False) {
@@ -52,42 +52,52 @@ Using module iTop.Environments
 		
 		
 		
-		# PHP.exe: require statements etc relate to current working directory. 
+		# PHP.exe: require statements etc relate to current working directory.
 		# Need to temporarily change this!
-		$OriginalDir = (Get-Item -Path ".\").FullName
 		$ScriptDir = (Get-Item -Path $InstallScript).Directory.FullName
-		
-		Set-Location -Path $ScriptDir
-		
 
-        If($Force.IsPresent) {
-
-			# Unblock iTop setup.
-			Unblock-iTopSetup -Environment $Environment
-
-        }
-		
-		
 		If($Clean.IsPresent) {
-            $CmdArgs = @($InstallScript, "--response_file=$($InstallXML)", "--clean=1")
+			$CmdArgs = @($InstallScript, "--response_file=$($InstallXML)", "--clean=1")
 		}
-        Else {
-            $CmdArgs = @($InstallScript, "--response_file=$($UpgradeXML)")
-        }
+		Else {
+			$CmdArgs = @($InstallScript, "--response_file=$($UpgradeXML)")
+		}
 
-		Write-Host "Start: $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))"
-		Write-Host "Running PHP script for unattended installation..."
-		Write-Host "Command: $($PhpExe) $($CmdArgs -Join ' ')"
-		Write-Host "$('*' * 25)"
+		Push-Location -Path $ScriptDir
 
-		& $PhpExe @CmdArgs
-		
-		Set-Location -Path $OriginalDir
-		
+		try {
+
+			If($Force.IsPresent) {
+
+				# Unblock iTop setup.
+				Unblock-iTopSetup -Environment $Environment
+
+			}
+
+			Write-Host "Start: $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))"
+			Write-Host "Running PHP script for unattended installation..."
+			Write-Host "Command: $($PhpExe) $($CmdArgs -Join ' ')"
+			Write-Host "$('*' * 25)"
+
+			& $PhpExe @CmdArgs
+			$iExitCode = $LASTEXITCODE
+
+		}
+		finally {
+
+			# The original working directory is always restored.
+			Pop-Location
+
+		}
+
 		Write-Host ""
 		Write-Host "$('*' * 25)"
 		Write-Host "Ran unattended installation. See above for details."
 		Write-Host "Finish: $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))"
+
+		If($iExitCode -ne 0) {
+			throw "PHP exited with code $($iExitCode). See the output above for details."
+		}
 		
 
 	}
