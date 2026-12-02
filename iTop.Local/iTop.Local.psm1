@@ -169,10 +169,15 @@ Using module iTop.Environments
 
 		$EnvSettings = Get-iTopEnvironment -Environment $Environment
 		
+		# Without languages to keep, every dictionary file would be removed.
+		If(@($EnvSettings.App.Languages | Where-Object { ![string]::IsNullOrWhiteSpace($_) }).Count -eq 0) {
+			throw "No languages to keep are configured (App.Languages). Refusing to remove all language files."
+		}
+
 		$LanguageFiles = Get-ChildItem -Path $EnvSettings.App.Path -Recurse -Include @("*.dict.*.php", "*.dictionary.*.php")
 
 		# Exclude languages that must be kept
-		$KeepLanguages = $EnvSettings.App.Languages -Join "|"
+		$KeepLanguages = ($EnvSettings.App.Languages | ForEach-Object { [regex]::Escape($_) }) -Join "|"
 		$Regex = "^(" + $KeepLanguages + ")\.(dict|dictionary)\.(.*?)\.php$"
 		
 		$LanguageFiles_Remove = $LanguageFiles | Where-Object { 
